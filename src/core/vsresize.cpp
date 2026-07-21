@@ -35,6 +35,7 @@
 #include "VapourSynth4.h"
 #include "VSHelper4.h"
 #include "VSConstants4.h"
+#include "cpufeatures.h"
 #include "internalfilters.h"
 #include "version.h"
 
@@ -563,7 +564,10 @@ class vszimg {
             lookup_enum(in, "range_in", g_range_table, &m_frame_params_in.range, vsapi);
             lookup_enum(in, "chromaloc_in", g_chromaloc_table, &m_frame_params_in.chromaloc, vsapi);
 
-            m_params.cpu_type = ZIMG_CPU_AUTO_64B;
+            // AUTO_64B requires 64-byte frame strides. VS only allocates those when AVX-512 is
+            // available (VSFrame::alignment); otherwise frames are 32-byte aligned and zimg aborts
+            // in check_alignment. Match the default cpu_type to actual frame alignment.
+            m_params.cpu_type = getCPUFeatures()->avx512_f ? ZIMG_CPU_AUTO_64B : ZIMG_CPU_AUTO;
             m_params.allow_approximate_gamma = propGetScalarDef<int>(in, "approximate_gamma", 1, vsapi);
             m_params.chromatic_adaptation = propGetScalarDef<int>(in, "chromatic_adaptation", 1, vsapi);
             m_params.resample_filter = u.filter;
