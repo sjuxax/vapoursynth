@@ -1008,7 +1008,17 @@ static int VS_CC queryVideoFormat(VSVideoFormat *format, int colorFamily, int sa
 }
 
 static uint32_t VS_CC queryVideoFormatID(int colorFamily, int sampleType, int bitsPerSample, int subSamplingW, int subSamplingH, VSCore *core) VS_NOEXCEPT {
-    assert(core);
+    // vapoursynth-rs (and some other clients) pass a null core because the ID is a pure
+    // bit-pack of the format fields. isValidVideoFormat does not touch instance state, so
+    // allow core == nullptr and compute the ID the same way VSCore::queryVideoFormatID does.
+    if (!core) {
+        auto cf = static_cast<VSColorFamily>(colorFamily);
+        auto st = static_cast<VSSampleType>(sampleType);
+        if (!VSCore::isValidVideoFormat(cf, st, bitsPerSample, subSamplingW, subSamplingH) || cf == cfUndefined)
+            return 0;
+        return ((colorFamily & 0xF) << 28) | ((sampleType & 0xF) << 24) | ((bitsPerSample & 0xFF) << 16)
+            | ((subSamplingW & 0xFF) << 8) | ((subSamplingH & 0xFF) << 0);
+    }
     return core->queryVideoFormatID(static_cast<VSColorFamily>(colorFamily), static_cast<VSSampleType>(sampleType), bitsPerSample, subSamplingW, subSamplingH);
 }
 
